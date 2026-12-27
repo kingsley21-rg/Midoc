@@ -1,5 +1,6 @@
 import express from 'express';
 import { pool } from './db.js';
+import { auth, requireAuth } from './auth.js';
 
 const app = express();
 app.use(express.json());
@@ -12,6 +13,20 @@ app.get('/health', async (req, res) => {
     console.error(err.message);
     res.status(503).json({ api: 'ok', database: 'unreachable' });
   }
+});
+
+app.use('/auth', auth);
+
+app.get('/me', requireAuth, async (req, res) => {
+  const { rows } = await pool.query('SELECT id, name, email, created_at FROM users WHERE id = $1', [req.userId]);
+  if (!rows[0]) return res.status(404).json({ error: 'Account not found.' });
+  res.json(rows[0]);
+});
+
+app.use((err, req, res, next) => {
+  const status = err.status || 500;
+  if (status === 500) console.error(err.message);
+  res.status(status).json({ error: status === 500 ? 'Something went wrong.' : 'Bad request.' });
 });
 
 const port = process.env.PORT || 4000;
