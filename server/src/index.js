@@ -1,8 +1,10 @@
 import express from 'express';
+import cors from 'cors';
 import { pool } from './db.js';
 import { auth, requireAuth } from './auth.js';
 
 const app = express();
+app.use(cors({ origin: /^http:\/\/localhost:\d+$/ }));
 app.use(express.json());
 
 app.get('/health', async (req, res) => {
