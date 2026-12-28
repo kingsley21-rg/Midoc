@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { pool } from './db.js';
 import { auth, requireAuth } from './auth.js';
+import { records } from './records.js';
 
 const app = express();
 app.use(cors({ origin: /^http:\/\/localhost:\d+$/ }));
@@ -18,6 +19,7 @@ app.get('/health', async (req, res) => {
 });
 
 app.use('/auth', auth);
+app.use('/records', records);
 
 app.get('/me', requireAuth, async (req, res) => {
   const { rows } = await pool.query('SELECT id, name, email, created_at FROM users WHERE id = $1', [req.userId]);

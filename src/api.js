@@ -15,6 +15,13 @@ async function request(path, options = {}) {
   return body;
 }
 
+const bearer = (token) => ({ Authorization: `Bearer ${token}` });
+
+export const groups = ['conditions', 'allergies', 'medications'];
+export const getRecords = (token) => request('/records', { headers: bearer(token) });
+export const putRecords = (token, group, items) =>
+  request(`/records/${group}`, { method: 'PUT', headers: bearer(token), body: JSON.stringify({ items }) });
+
 export async function signIn(mode, details) {
   const session = await request(`/auth/${mode}`, { method: 'POST', body: JSON.stringify(details) });
   await AsyncStorage.setItem(KEY, JSON.stringify(session));
@@ -29,7 +36,7 @@ export async function restoreSession() {
   if (!raw) return null;
   const session = JSON.parse(raw);
   try {
-    await request('/me', { headers: { Authorization: `Bearer ${session.token}` } });
+    await request('/me', { headers: bearer(session.token) });
   } catch (err) {
     if (err.status === 401 || err.status === 404) {
       await signOut();
