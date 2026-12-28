@@ -36,10 +36,11 @@ records.use(requireAuth);
 
 records.get('/', async (req, res) => {
   const id = [req.userId];
-  const [labels, contacts, readings] = await Promise.all([
+  const [labels, contacts, readings, limits] = await Promise.all([
     pool.query('SELECT kind, label FROM records WHERE user_id = $1 ORDER BY id', id),
     pool.query('SELECT name, phone FROM contacts WHERE user_id = $1 ORDER BY id', id),
     pool.query('SELECT systolic AS sys, diastolic AS dia, taken_at AS iso FROM readings WHERE user_id = $1 ORDER BY taken_at DESC', id),
+    pool.query('SELECT high_sys AS "highSys", high_dia AS "highDia", low_sys AS "lowSys", low_dia AS "lowDia" FROM users WHERE id = $1', id),
   ]);
   const of = (kind) => labels.rows.filter((r) => r.kind === kind).map((r) => r.label);
   res.json({
@@ -48,7 +49,17 @@ records.get('/', async (req, res) => {
     medications: of('medication'),
     contacts: contacts.rows,
     readings: readings.rows,
+    limits: limits.rows[0],
   });
+});
+
+records.put('/limits', async (req, res) => {
+  const { highSys, highDia, lowSys, lowDia } = req.body ?? {};
+  if (!(whole(lowSys, 50, 179) && whole(highSys, 50, 179) && whole(lowDia, 30, 119) && whole(highDia, 30, 119) && lowSys < highSys && lowDia < highDia))
+    return res.status(400).json({ error: 'Those limits are not valid.' });
+  await pool.query('UPDATE users SET high_sys = $2, high_dia = $3, low_sys = $4, low_dia = $5 WHERE id = $1',
+    [req.userId, highSys, highDia, lowSys, lowDia]);
+  res.json({ highSys, highDia, lowSys, lowDia });
 });
 
 // Replaces one list, for the signed-in user only.

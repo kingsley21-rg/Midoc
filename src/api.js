@@ -45,3 +45,6 @@ export async function restoreSession() {
   }
   return session;
 }
+
+export const putLimits = (token, limits) =>
+  request('/records/limits', { method: 'PUT', headers: bearer(token), body: JSON.stringify(limits) });

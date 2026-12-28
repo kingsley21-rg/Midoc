@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { load, save } from './src/storage';
 import { restoreSession, signOut, getRecords, putRecords } from './src/api';
+import Limits from './src/Limits';
 import AuthScreen from './src/AuthScreen';
 import { T, Button, s } from './src/ui';
 import { Home, Records, Readings, Circle } from './src/screens';
@@ -34,6 +35,7 @@ async function loadAll({ token, user }) {
         data.syncedGroups = [...data.syncedGroups, g];
       }
     }
+    data.limits = remote.limits || data.limits;
     data.readings = shown(data.readings);
     await save(user.id, data);
     return { data };
@@ -105,6 +107,7 @@ export default function App() {
             <>
               <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
                 {data ? <Screen data={data} update={update} /> : <T>Loading…</T>}
+                {data && tab === 'Readings' && <Limits token={session.token} data={data} update={update} />}
               </ScrollView>
               <View style={s.row}>
                 {Object.keys(tabs).map((name) => (
