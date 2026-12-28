@@ -3,28 +3,38 @@ import { ScrollView, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { load, save } from './src/storage';
-import { restoreSession, signOut, getRecords, putRecords, groups } from './src/api';
+import { restoreSession, signOut, getRecords, putRecords } from './src/api';
 import AuthScreen from './src/AuthScreen';
 import { T, Button, s } from './src/ui';
 import { Home, Records, Readings, Circle } from './src/screens';
 
 const tabs = { Home, Records, Readings, Circle };
+const labels = ['conditions', 'allergies', 'medications'];
+const groups = [...labels, 'contacts', 'readings'];
 
-// Loads the local copy, then brings records up to date with the account.
+const key = (x) => JSON.stringify(typeof x === 'string' ? x : [x.name, x.phone, x.sys, x.dia, x.iso]);
+const stamp = (readings) => readings.map((r) => (r.iso ? r : { ...r, iso: new Date().toISOString() }));
+const shown = (readings) => readings.map((r) => ({ ...r, at: new Date(r.iso).toLocaleString() }));
+
+// Loads the local copy, then brings it up to date with the account.
 async function loadAll({ token, user }) {
   const local = await load(user.id);
   const data = { ...local, name: local.name || user.name };
+  data.syncedGroups = local.syncedGroups || (local.synced ? labels : []);
   try {
     const remote = await getRecords(token);
     for (const g of groups) {
-      if (local.synced) data[g] = remote[g];
+      if (data.syncedGroups.includes(g)) data[g] = remote[g];
       else {
         // First sync: keep what was already typed in this browser.
-        data[g] = [...new Set([...remote[g], ...local[g]])];
+        const mine = g === 'readings' ? stamp(local[g]) : local[g];
+        const known = new Set(remote[g].map(key));
+        data[g] = [...remote[g], ...mine.filter((x) => !known.has(key(x)))];
         await putRecords(token, g, data[g]);
+        data.syncedGroups = [...data.syncedGroups, g];
       }
     }
-    data.synced = true;
+    data.readings = shown(data.readings);
     await save(user.id, data);
     return { data };
   } catch (err) {
@@ -60,13 +70,18 @@ export default function App() {
 
   const update = (patch) => {
     const next = { ...data, ...patch };
+    if (patch.readings) next.readings = stamp(patch.readings);
     setData(next);
     setError('');
     save(session.user.id, next).catch(() => setError('That change was not saved. Try again.'));
     for (const g of groups.filter((g) => g in patch)) {
+      if (!next.syncedGroups.includes(g)) {
+        setError('Saved on this device only. Refresh when the server is running.');
+        continue;
+      }
       // One request at a time, so an older list never overwrites a newer one.
       queue.current = queue.current
-        .then(() => putRecords(session.token, g, patch[g]))
+        .then(() => putRecords(session.token, g, next[g]))
         .catch((err) => setError(`Not saved to your account: ${err.message}`));
     }
   };

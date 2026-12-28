@@ -2,32 +2,68 @@ import { Router } from 'express';
 import { pool } from './db.js';
 import { requireAuth } from './auth.js';
 
-const kinds = { conditions: 'condition', allergies: 'allergy', medications: 'medication' };
+const text = (x, max) => typeof x === 'string' && x.trim().length > 0 && x.length <= max;
+const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+
+// Each list: how to check an entry, clear it and save it again.
+const label = (kind) => ({
+  valid: (x) => text(x, 200),
+  clear: `DELETE FROM records WHERE user_id = $1 AND kind = '${kind}'`,
+  insert: `INSERT INTO records (user_id, kind, label)
+    SELECT $1, '${kind}', trim(x) FROM jsonb_array_elements_text($2::jsonb) WITH ORDINALITY AS t(x, n) ORDER BY n`,
+});
+
+const lists = {
+  conditions: label('condition'),
+  allergies: label('allergy'),
+  medications: label('medication'),
+  contacts: {
+    valid: (c) => text(c?.name, 100) && text(c?.phone, 30),
+    clear: 'DELETE FROM contacts WHERE user_id = $1',
+    insert: `INSERT INTO contacts (user_id, name, phone)
+      SELECT $1, name, phone FROM jsonb_to_recordset($2::jsonb) AS t(name text, phone text)`,
+  },
+  readings: {
+    valid: (r) => whole(r?.sys, 50, 300) && whole(r?.dia, 30, 200) && !Number.isNaN(Date.parse(r?.iso)),
+    clear: 'DELETE FROM readings WHERE user_id = $1',
+    insert: `INSERT INTO readings (user_id, systolic, diastolic, taken_at)
+      SELECT $1, sys, dia, iso FROM jsonb_to_recordset($2::jsonb) AS t(sys int, dia int, iso timestamptz)`,
+  },
+};
 
 export const records = Router();
 records.use(requireAuth);
 
 records.get('/', async (req, res) => {
-  const { rows } = await pool.query('SELECT kind, label FROM records WHERE user_id = $1 ORDER BY id', [req.userId]);
-  res.json(Object.fromEntries(
-    Object.entries(kinds).map(([group, kind]) => [group, rows.filter((r) => r.kind === kind).map((r) => r.label)]),
-  ));
+  const id = [req.userId];
+  const [labels, contacts, readings] = await Promise.all([
+    pool.query('SELECT kind, label FROM records WHERE user_id = $1 ORDER BY id', id),
+    pool.query('SELECT name, phone FROM contacts WHERE user_id = $1 ORDER BY id', id),
+    pool.query('SELECT systolic AS sys, diastolic AS dia, taken_at AS iso FROM readings WHERE user_id = $1 ORDER BY taken_at DESC', id),
+  ]);
+  const of = (kind) => labels.rows.filter((r) => r.kind === kind).map((r) => r.label);
+  res.json({
+    conditions: of('condition'),
+    allergies: of('allergy'),
+    medications: of('medication'),
+    contacts: contacts.rows,
+    readings: readings.rows,
+  });
 });
 
 // Replaces one list, for the signed-in user only.
 records.put('/:group', async (req, res) => {
-  const kind = Object.hasOwn(kinds, req.params.group) ? kinds[req.params.group] : null;
+  const list = Object.hasOwn(lists, req.params.group) ? lists[req.params.group] : null;
   const items = req.body?.items;
-  if (!kind) return res.status(404).json({ error: 'Unknown list.' });
-  if (!Array.isArray(items) || items.length > 100 || !items.every((x) => typeof x === 'string' && x.trim() && x.length <= 200))
-    return res.status(400).json({ error: 'Each entry must be 1 to 200 characters, up to 100 entries.' });
+  if (!list) return res.status(404).json({ error: 'Unknown list.' });
+  if (!Array.isArray(items) || items.length > 1000 || !items.every(list.valid))
+    return res.status(400).json({ error: 'Some entries are not valid.' });
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('DELETE FROM records WHERE user_id = $1 AND kind = $2', [req.userId, kind]);
-    for (const label of items)
-      await client.query('INSERT INTO records (user_id, kind, label) VALUES ($1, $2, $3)', [req.userId, kind, label.trim()]);
+    await client.query(list.clear, [req.userId]);
+    await client.query(list.insert, [req.userId, JSON.stringify(items)]);
     await client.query('COMMIT');
     res.json({ items });
   } catch (err) {
