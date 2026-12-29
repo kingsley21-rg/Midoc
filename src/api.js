@@ -48,3 +48,6 @@ export async function restoreSession() {
 
 export const putLimits = (token, limits) =>
   request('/records/limits', { method: 'PUT', headers: bearer(token), body: JSON.stringify(limits) });
+
+export const circle = (token, path = '', method = 'GET', body) =>
+  request(`/circle${path}`, { method, headers: bearer(token), body: body && JSON.stringify(body) });
