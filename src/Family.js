@@ -65,6 +65,12 @@ export default function Family({ token }) {
       {list.sharing.map((p) => (
         <View key={p.id} style={s.item}>
           <T style={{ flex: 1 }}>{p.name} ({p.email}) sees {[p.see_records && 'records', p.see_readings && 'readings'].filter(Boolean).join(' and ')}</T>
+          {p.see_readings && (
+            <Button quiet={!p.alerts} title={p.alerts ? '✓ Alerts on' : 'Alerts off'} onPress={() => run(async () => {
+              await circle(token, `/${p.id}/alerts`, 'PUT', { alerts: !p.alerts });
+              await refresh();
+            })} />
+          )}
           <Button quiet title="Remove access" onPress={() => remove(p.id)} />
         </View>
       ))}

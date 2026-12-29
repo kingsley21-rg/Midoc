@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { load, save } from './src/storage';
-import { restoreSession, signOut, getRecords, putRecords } from './src/api';
+import { restoreSession, signOut, getRecords, putRecords, circle } from './src/api';
 import Limits from './src/Limits';
 import Family from './src/Family';
 import AuthScreen from './src/AuthScreen';
@@ -85,7 +85,13 @@ export default function App() {
       // One request at a time, so an older list never overwrites a newer one.
       queue.current = queue.current
         .then(() => putRecords(session.token, g, next[g]))
-        .catch((err) => setError(`Not saved to your account: ${err.message}`));
+        .then(async () => {
+          if (g !== 'readings' || next[g].length <= data[g].length) return;
+          const { sent, failed } = await circle(session.token, '/alert', 'POST');
+          if (failed) setError('Some alert emails failed. Contact your family yourself.');
+          else if (sent) setError(`Alert email sent to ${sent} ${sent === 1 ? 'person' : 'people'}.`);
+        })
+        .catch((err) => setError(`Could not finish saving or alerting: ${err.message}`));
     }
   };
 

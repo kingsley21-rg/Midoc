@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { pool } from './db.js';
 import { requireAuth } from './auth.js';
+import { sendAlert } from './alerts.js';
 
 export const circle = Router();
 circle.use(requireAuth);
@@ -10,7 +11,7 @@ const isId = (x) => /^\d{1,15}$/.test(x);
 
 circle.get('/', async (req, res) => {
   const [sharing, watching] = await Promise.all([
-    pool.query(`SELECT c.id, u.name, u.email, c.see_records, c.see_readings FROM connections c
+    pool.query(`SELECT c.id, u.name, u.email, c.see_records, c.see_readings, c.alerts FROM connections c
       JOIN users u ON u.id = c.viewer_id WHERE c.owner_id = $1 AND NOT c.removed ORDER BY c.id`, [req.userId]),
     pool.query(`SELECT c.id, u.name, c.favourite, c.removed FROM connections c
       JOIN users u ON u.id = c.owner_id WHERE c.viewer_id = $1 AND (c.favourite OR NOT c.removed) ORDER BY c.id`, [req.userId]),
@@ -41,6 +42,15 @@ circle.post('/join', async (req, res) => {
     [req.userId, code]);
   if (!rowCount) return res.status(400).json({ error: 'That code is wrong, used, expired, your own, or from someone you already follow.' });
   res.json({ joined: true });
+});
+
+circle.post('/alert', async (req, res) => res.json(await sendAlert(req.userId)));
+
+circle.put('/:id/alerts', async (req, res) => {
+  if (isId(req.params.id))
+    await pool.query('UPDATE connections SET alerts = $3 WHERE id = $1 AND owner_id = $2 AND see_readings',
+      [req.params.id, req.userId, req.body?.alerts === true]);
+  res.json({ saved: true });
 });
 
 // The permission check happens here, on every request.

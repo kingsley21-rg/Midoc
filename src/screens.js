@@ -80,7 +80,7 @@ export function Readings({ data, update }) {
       <Field label="Bottom number (diastolic)" value={dia} onChangeText={setDia} keyboardType="numeric" />
       <Button title="Save reading" onPress={add} />
       {result && <T style={result.level === 'ok' ? s.text : s.warn}>{result.text}</T>}
-      {result && !['ok', 'error'].includes(result.level) && <T>Your circle is not alerted automatically. Use the buttons on Home to reach them.</T>}
+      {result && !['ok', 'error'].includes(result.level) && <T>If you need help now, use the buttons on Home.</T>}
       <T style={s.h}>History</T>
       {!data.readings.length && <T>No readings yet. Save your first one above.</T>}
       {data.readings.map((r, i) => (
