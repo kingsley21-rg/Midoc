@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Animated, Appearance, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { load, save } from './src/storage';
@@ -7,10 +9,11 @@ import { restoreSession, signOut, getRecords, putRecords, circle } from './src/a
 import Limits from './src/Limits';
 import Family from './src/Family';
 import AuthScreen from './src/AuthScreen';
-import { T, Button, s } from './src/ui';
-import { Home, Records, Readings, Circle } from './src/screens';
+import { T, Button, Card, Enter, ThemeContext, useTheme, native } from './src/ui';
+import { Home, Records, Readings, Contacts, Help } from './src/screens';
 
-const tabs = { Home, Records, Readings, Circle };
+const tabs = { Home: 'home-outline', Records: 'document-text-outline', Readings: 'pulse-outline', Circle: 'people-outline' };
+const screens = { Home, Records, Readings };
 const labels = ['conditions', 'allergies', 'medications'];
 const groups = [...labels, 'contacts', 'readings'];
 
@@ -45,7 +48,17 @@ async function loadAll({ token, user }) {
   }
 }
 
-export default function App() {
+function Main({ mode, toggle }) {
+  const { c, s } = useTheme();
+  const [help, setHelp] = useState(false);
+  const [part, setPart] = useState('Sharing');
+  const pulse = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const step = (v) => Animated.timing(pulse, { toValue: v, duration: 900, useNativeDriver: native });
+    const loop = Animated.loop(Animated.sequence([step(1.07), step(1)]));
+    loop.start();
+    return () => loop.stop();
+  }, []);
   const [session, setSession] = useState(undefined);
   const [data, setData] = useState(null);
   const [tab, setTab] = useState('Home');
@@ -97,35 +110,99 @@ export default function App() {
 
   const logout = () => signOut().then(() => { setSession(null); setTab('Home'); });
 
-  const Screen = tabs[tab];
+  const Screen = screens[tab];
+  const icon = (name, label, onPress) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={name} size={24} color={c.ink} />
+    </Pressable>
+  );
+  const navButton = (name) => (
+    <Pressable key={name} accessibilityRole="button" accessibilityState={{ selected: tab === name }} onPress={() => setTab(name)}
+      style={{ flex: 1, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === name ? '#FFFFFF' : 'transparent' }}>
+      <Ionicons name={tabs[name]} size={22} color={tab === name ? '#0A4744' : '#DCEFEC'} />
+      <Text style={{ fontSize: 14, fontWeight: '700', color: tab === name ? '#0A4744' : '#DCEFEC' }}>{name}</Text>
+    </Pressable>
+  );
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+      <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+        <View style={[s.row, { padding: 12 }]}>
+          <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#0B6E69', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="heart" size={20} color="#FFFFFF" /></View>
+          <T style={{ flex: 1, fontSize: 24, fontWeight: '800', color: c.strong }}>MiDoc</T>
+          {icon(mode === 'dark' ? 'sunny-outline' : 'moon-outline', 'Change light or dark mode', toggle)}
+          {session && icon('settings-outline', 'Settings', () => setTab('Settings'))}
+        </View>
+        {!!error && <T style={[s.warn, { paddingHorizontal: 12 }]}>{error}</T>}
+        {session === undefined && <T>Loading…</T>}
+        {session === null && <View style={{ flex: 1, padding: 12 }}><AuthScreen onDone={setSession} /></View>}
+        {session && (
+          <>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+              {!data ? <T>Loading…</T> : (
+                <Enter key={tab}>
+                  {Screen && <Screen data={data} update={update} go={setTab} />}
+                  {tab === 'Circle' && (
+                    <View>
+                      <View style={[s.row, { marginBottom: 14 }]}>
+                        {['Sharing', 'Following', 'Contacts'].map((p) => <Button key={p} grow quiet={part !== p} title={p} onPress={() => setPart(p)} />)}
+                      </View>
+                      {part === 'Contacts' ? <Contacts data={data} update={update} /> : <Family key={part} mode={part} token={session.token} />}
+                    </View>
+                  )}
+                  {tab === 'Settings' && (
+                    <View>
+                      <Limits token={session.token} data={data} update={update} />
+                      <Card title="Account">
+                        <T>Signed in as {session.user.email}</T>
+                        <Button quiet title="Log out" onPress={logout} />
+                      </Card>
+                      <T>MiDoc records and notifies. It does not diagnose or give new medical advice.</T>
+                    </View>
+                  )}
+                </Enter>
+              )}
+            </ScrollView>
+            <View style={[s.row, { backgroundColor: '#0A4744', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 8, gap: 4 }]}>
+              {['Home', 'Records'].map(navButton)}
+              <Animated.View style={{ marginTop: -34, transform: [{ scale: pulse }] }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency help" onPress={() => setHelp(true)}
+                  style={{ width: 82, height: 82, borderRadius: 41, borderWidth: 5, borderColor: '#FFFFFF', backgroundColor: '#B3261E', alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '900' }}>SOS</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>Help</Text>
+                </Pressable>
+              </Animated.View>
+              {['Readings', 'Circle'].map(navButton)}
+            </View>
+          </>
+        )}
+      </View>
+      <Modal visible={help} transparent animationType="slide" onRequestClose={() => setHelp(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' }}>
+          <ScrollView style={{ flexGrow: 0, width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: c.card, borderTopLeftRadius: 22, borderTopRightRadius: 22 }} contentContainerStyle={{ padding: 16, gap: 10 }}>
+            <T style={s.h}>Emergency help</T>
+            <Help data={data} />
+            <Button quiet title="Close" onPress={() => setHelp(false)} />
+          </ScrollView>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+export default function App() {
+  const [mode, setMode] = useState(Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
+  useEffect(() => {
+    AsyncStorage.getItem('midoc:theme').then((v) => (v === 'dark' || v === 'light') && setMode(v)).catch(() => {});
+  }, []);
+  const toggle = () => {
+    const next = mode === 'dark' ? 'light' : 'dark';
+    setMode(next);
+    AsyncStorage.setItem('midoc:theme', next).catch(() => {});
+  };
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={s.app}>
-        <StatusBar style="dark" />
-        <View style={s.column}>
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <T style={s.brand}>MiDoc</T>
-            {session && <Button quiet title="Log out" onPress={logout} />}
-          </View>
-          {!!error && <T style={s.warn}>{error}</T>}
-          {session === undefined && <T>Loading…</T>}
-          {session === null && <AuthScreen onDone={setSession} />}
-          {session && (
-            <>
-              <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
-                {data ? <Screen data={data} update={update} /> : <T>Loading…</T>}
-                {data && tab === 'Readings' && <Limits token={session.token} data={data} update={update} />}
-                {data && tab === 'Circle' && <Family token={session.token} />}
-              </ScrollView>
-              <View style={s.row}>
-                {Object.keys(tabs).map((name) => (
-                  <Button key={name} title={name} quiet={tab !== name} onPress={() => setTab(name)} grow />
-                ))}
-              </View>
-            </>
-          )}
-        </View>
-      </SafeAreaView>
+      <ThemeContext.Provider value={mode}><Main mode={mode} toggle={toggle} /></ThemeContext.Provider>
     </SafeAreaProvider>
   );
 }

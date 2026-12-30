@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { T, Field, Button, s } from './ui';
+import { T, Card, Field, Button, useTheme } from './ui';
 import { circle } from './api';
 
-export default function Family({ token }) {
+export default function Family({ token, mode }) {
+  const { s } = useTheme();
   const [list, setList] = useState({ sharing: [], watching: [] });
   const [share, setShare] = useState({ records: false, readings: false });
   const [code, setCode] = useState('');
@@ -54,8 +55,10 @@ export default function Family({ token }) {
   );
 
   return (
-    <View style={{ gap: 8 }}>
-      <T style={s.h}>Share my health information</T>
+    <View>
+      {!!note && <T style={s.warn}>{note}</T>}
+      {mode === 'Sharing' && (
+      <Card title="Share my health information">
       <T>Choose what to share, then send the code only to someone you trust.</T>
       {toggle('records', 'Conditions, allergies, medications')}
       {toggle('readings', 'Blood pressure readings')}
@@ -75,18 +78,22 @@ export default function Family({ token }) {
         </View>
       ))}
 
-      <T style={s.h}>Favourites</T>
+      </Card>
+      )}
+      {mode === 'Following' && (
+      <View>
+      <Card title="Favourites">
       {favourites.map(person)}
       {!favourites.length && <T>Tap ☆ Favourite on someone to keep them here.</T>}
 
-      <T style={s.h}>People I look out for</T>
+      </Card>
+      <Card title="People I look out for">
       <Field label="Invite code you received" value={entered} onChangeText={setEntered} autoCapitalize="none" />
       <Button title="Join" onPress={() => run(async () => { await circle(token, '/join', 'POST', { code: entered }); setEntered(''); await refresh(); })} />
       {others.map(person)}
-      {!!note && <T style={s.warn}>{note}</T>}
+      </Card>
       {viewed && (
-        <View>
-          <T style={s.h}>{viewed.name}</T>
+        <Card title={viewed.name}>
           {viewed.records && [['condition', 'Conditions'], ['allergy', 'Allergies'], ['medication', 'Medications']].map(([kind, title]) => (
             <View key={kind}>
               <T style={s.h}>{title}</T>
@@ -101,7 +108,9 @@ export default function Family({ token }) {
             </View>
           ))}
           {viewed.readings?.length === 0 && <T>None recorded</T>}
-        </View>
+        </Card>
+      )}
+      </View>
       )}
     </View>
   );

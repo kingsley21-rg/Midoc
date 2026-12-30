@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Linking, ScrollView } from 'react-native';
-import { T, Field, Button, s } from './ui';
+import { ScrollView } from 'react-native';
+import { T, Field, Button, useTheme } from './ui';
+import { Help } from './screens';
 import { signIn } from './api';
 
 export default function AuthScreen({ onDone }) {
@@ -10,6 +11,7 @@ export default function AuthScreen({ onDone }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { s } = useTheme();
   const isNew = mode === 'register';
 
   const submit = async () => {
@@ -33,7 +35,7 @@ export default function AuthScreen({ onDone }) {
       {!!error && <T style={s.warn}>{error}</T>}
       <Button title={busy ? 'Please wait…' : isNew ? 'Sign up' : 'Log in'} onPress={submit} />
       <Button quiet title={isNew ? 'I already have an account' : 'Create a new account'} onPress={() => { setMode(isNew ? 'login' : 'register'); setError(''); }} />
-      <Button danger title="Emergency: call 112" onPress={() => Linking.openURL('tel:112').catch(() => setError('Dial 112 from a phone.'))} />
+      <Help />
     </ScrollView>
   );
 }
