@@ -5,7 +5,7 @@ import { auth, requireAuth } from './auth.js';
 import { records } from './records.js';
 import { circle } from './circle.js';
 
-const app = express();
+const app = express(); app.set('trust proxy', 1);
 app.use(cors({ origin: /^http:\/\/localhost:\d+$/ }));
 app.use(express.json());
 

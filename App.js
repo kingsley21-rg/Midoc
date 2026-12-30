@@ -9,6 +9,9 @@ import { restoreSession, signOut, getRecords, putRecords, circle } from './src/a
 import Limits from './src/Limits';
 import Family from './src/Family';
 import Onboarding from './src/Onboarding';
+import WelcomeBack from './src/WelcomeBack';
+import Reminders from './src/ReminderCard';
+import { refresh as refreshReminders } from './src/reminders';
 import AuthScreen from './src/AuthScreen';
 import { T, Button, Card, Enter, ThemeContext, useTheme, native } from './src/ui';
 import { Home, Records, Readings, Contacts, Help } from './src/screens';
@@ -52,6 +55,9 @@ async function loadAll({ token, user }) {
 function Main({ mode, toggle }) {
   const { c, s } = useTheme();
   const [help, setHelp] = useState(false);
+  const [greet, setGreet] = useState(true);
+  const [placed, setPlaced] = useState(false);
+  useEffect(() => { refreshReminders().catch(() => {}); }, []);
   const [welcomed, setWelcomed] = useState(undefined);
   useEffect(() => {
     AsyncStorage.getItem('midoc:welcomed').then((v) => setWelcomed(v === 'yes')).catch(() => setWelcomed(true));
@@ -133,8 +139,24 @@ function Main({ mode, toggle }) {
       <Text style={{ fontSize: 14, fontWeight: '700', color: tab === name ? '#3A2391' : '#E9E4FF' }}>{name}</Text>
     </Pressable>
   );
+  // Remember the last screen, so a returning user carries on from there.
+  useEffect(() => {
+    AsyncStorage.getItem('midoc:place')
+      .then((v) => {
+        const [savedTab, savedPart] = (v || '').split('|');
+        if (savedTab) setTab(savedTab);
+        if (savedPart) setPart(savedPart);
+      })
+      .catch(() => {})
+      .finally(() => setPlaced(true));
+  }, []);
+  useEffect(() => {
+    if (placed && session) AsyncStorage.setItem('midoc:place', `${tab}|${part}`).catch(() => {});
+  }, [placed, session, tab, part]);
+
   if (welcomed === undefined) return null;
-  if (!welcomed) return <Onboarding onDone={finishTutorial} />;
+  if (!welcomed) return <Onboarding onDone={() => { setGreet(false); finishTutorial(); }} />;
+  if (greet && session) return <WelcomeBack name={session.user.name.split(' ')[0]} onContinue={() => setGreet(false)} />;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
@@ -147,7 +169,7 @@ function Main({ mode, toggle }) {
         </View>
         {!!error && <T style={[s.warn, { paddingHorizontal: 12 }]}>{error}</T>}
         {session === undefined && <T>Loading…</T>}
-        {session === null && <View style={{ flex: 1, padding: 12 }}><AuthScreen onDone={setSession} /></View>}
+        {session === null && <View style={{ flex: 1, padding: 12 }}><AuthScreen onDone={(next) => { setGreet(false); setTab('Home'); setSession(next); }} /></View>}
         {session && (
           <>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
@@ -165,6 +187,7 @@ function Main({ mode, toggle }) {
                   {tab === 'Settings' && (
                     <View>
                       <Limits token={session.token} data={data} update={update} />
+                      <Reminders />
                       <Card title="Account">
                         <T>Signed in as {session.user.email}</T>
                         <Button quiet title="Show the tutorial again" onPress={() => setWelcomed(false)} />
