@@ -4,8 +4,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 export const native = Platform.OS !== 'web';
 const palettes = {
-  light: { bg: '#F4F7F6', card: '#FFFFFF', ink: '#102A28', muted: '#3E5C5A', line: '#C8D9D7', soft: '#E6F3F2', strong: '#074E4A', danger: '#A61C1C', dangerSoft: '#FDECEC', warn: '#8A4B00', warnSoft: '#FFF4E5' },
-  dark: { bg: '#0E1716', card: '#172422', ink: '#EAF4F2', muted: '#ABC6C3', line: '#34504D', soft: '#1F3A37', strong: '#9BE0D9', danger: '#FF9D94', dangerSoft: '#3A1C1C', warn: '#FFC56E', warnSoft: '#392A12' },
+  light: { bg: '#F7F5FF', card: '#FFFFFF', ink: '#1F1647', muted: '#554C7D', line: '#DAD4F2', soft: '#EEEAFD', strong: '#43279A', danger: '#A61C1C', dangerSoft: '#FDECEC', warn: '#8A4B00', warnSoft: '#FFF4E5' },
+  dark: { bg: '#120E22', card: '#1D1736', ink: '#F1EEFF', muted: '#BCB3E0', line: '#3B3266', soft: '#2C2352', strong: '#C4B5FF', danger: '#FF9D94', dangerSoft: '#3A1C1C', warn: '#FFC56E', warnSoft: '#392A12' },
 };
 
 const make = (c) => ({
@@ -34,9 +34,20 @@ export function Card({ title, children, style }) {
   const { s } = useTheme();
   return <View style={[s.card, style]}>{!!title && <T style={s.h}>{title}</T>}{children}</View>;
 }
-export function Notice({ children }) {
-  const { s } = useTheme();
-  return <View style={s.notice}><T style={s.warn}>{children}</T></View>;
+export function Notice({ children, closable }) {
+  const { s, c } = useTheme();
+  const [closed, setClosed] = useState(false);
+  if (closed) return null;
+  return (
+    <View style={[s.notice, { flexDirection: 'row', alignItems: 'flex-start', gap: 4 }]}>
+      <T style={[s.warn, { flex: 1 }]}>{children}</T>
+      {closable && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Close warning" onPress={() => setClosed(true)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="close" size={24} color={c.warn} />
+        </Pressable>
+      )}
+    </View>
+  );
 }
 export function Field({ label, style, ...p }) {
   const { s, c } = useTheme();
@@ -55,7 +66,7 @@ export function Button({ title, onPress, quiet, danger, grow, icon }) {
   return (
     <Animated.View style={[{ transform: [{ scale }] }, grow && { flex: 1 }]}>
       <Pressable accessibilityRole="button" onPress={onPress} onPressIn={() => to(0.96)} onPressOut={() => to(1)}
-        style={{ minHeight: 48, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: danger ? '#A61C1C' : quiet ? c.soft : '#0B6E69' }}>
+        style={{ minHeight: 48, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: danger ? '#A61C1C' : quiet ? c.soft : '#5B3FD1' }}>
         {!!icon && <Ionicons name={icon} size={20} color={color} />}
         <Text style={{ color, fontSize: 16, fontWeight: '800' }}>{title}</Text>
       </Pressable>

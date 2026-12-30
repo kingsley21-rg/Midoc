@@ -8,6 +8,7 @@ import { load, save } from './src/storage';
 import { restoreSession, signOut, getRecords, putRecords, circle } from './src/api';
 import Limits from './src/Limits';
 import Family from './src/Family';
+import Onboarding from './src/Onboarding';
 import AuthScreen from './src/AuthScreen';
 import { T, Button, Card, Enter, ThemeContext, useTheme, native } from './src/ui';
 import { Home, Records, Readings, Contacts, Help } from './src/screens';
@@ -51,6 +52,15 @@ async function loadAll({ token, user }) {
 function Main({ mode, toggle }) {
   const { c, s } = useTheme();
   const [help, setHelp] = useState(false);
+  const [welcomed, setWelcomed] = useState(undefined);
+  useEffect(() => {
+    AsyncStorage.getItem('midoc:welcomed').then((v) => setWelcomed(v === 'yes')).catch(() => setWelcomed(true));
+  }, []);
+  const finishTutorial = () => {
+    setWelcomed(true);
+    setTab('Home');
+    AsyncStorage.setItem('midoc:welcomed', 'yes').catch(() => {});
+  };
   const [part, setPart] = useState('Sharing');
   const pulse = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -119,16 +129,18 @@ function Main({ mode, toggle }) {
   const navButton = (name) => (
     <Pressable key={name} accessibilityRole="button" accessibilityState={{ selected: tab === name }} onPress={() => setTab(name)}
       style={{ flex: 1, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === name ? '#FFFFFF' : 'transparent' }}>
-      <Ionicons name={tabs[name]} size={22} color={tab === name ? '#0A4744' : '#DCEFEC'} />
-      <Text style={{ fontSize: 14, fontWeight: '700', color: tab === name ? '#0A4744' : '#DCEFEC' }}>{name}</Text>
+      <Ionicons name={tabs[name]} size={22} color={tab === name ? '#3A2391' : '#E9E4FF'} />
+      <Text style={{ fontSize: 14, fontWeight: '700', color: tab === name ? '#3A2391' : '#E9E4FF' }}>{name}</Text>
     </Pressable>
   );
+  if (welcomed === undefined) return null;
+  if (!welcomed) return <Onboarding onDone={finishTutorial} />;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <View style={[s.row, { padding: 12 }]}>
-          <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#0B6E69', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="heart" size={20} color="#FFFFFF" /></View>
+          <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#5B3FD1', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="heart" size={20} color="#FFFFFF" /></View>
           <T style={{ flex: 1, fontSize: 24, fontWeight: '800', color: c.strong }}>MiDoc</T>
           {icon(mode === 'dark' ? 'sunny-outline' : 'moon-outline', 'Change light or dark mode', toggle)}
           {session && icon('settings-outline', 'Settings', () => setTab('Settings'))}
@@ -155,6 +167,7 @@ function Main({ mode, toggle }) {
                       <Limits token={session.token} data={data} update={update} />
                       <Card title="Account">
                         <T>Signed in as {session.user.email}</T>
+                        <Button quiet title="Show the tutorial again" onPress={() => setWelcomed(false)} />
                         <Button quiet title="Log out" onPress={logout} />
                       </Card>
                       <T>MiDoc records and notifies. It does not diagnose or give new medical advice.</T>
@@ -163,7 +176,7 @@ function Main({ mode, toggle }) {
                 </Enter>
               )}
             </ScrollView>
-            <View style={[s.row, { backgroundColor: '#0A4744', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 8, gap: 4 }]}>
+            <View style={[s.row, { backgroundColor: '#3A2391', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 8, gap: 4 }]}>
               {['Home', 'Records'].map(navButton)}
               <Animated.View style={{ marginTop: -34, transform: [{ scale: pulse }] }}>
                 <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency help" onPress={() => setHelp(true)}

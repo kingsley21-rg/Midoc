@@ -135,7 +135,7 @@ export function Readings({ data, update }) {
   };
   return (
     <View>
-      <Notice>⚠ Change your blood pressure limits only with your doctor’s consent. Wrong limits can hide a dangerous reading or raise false warnings. MiDoc does not diagnose.</Notice>
+      <Notice closable>⚠ Change your blood pressure limits only with your doctor’s consent. Wrong limits can hide a dangerous reading or raise false warnings. MiDoc does not diagnose.</Notice>
       <Card title="Record blood pressure">
         <View style={s.row}>
           <Field style={{ flex: 1 }} label="Top" placeholder="120" keyboardType="numeric" value={sys} onChangeText={setSys} />
